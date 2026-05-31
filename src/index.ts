@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// getdebug MCP server. Exposes a small set of tools so Claude, Cursor,
+// or any MCP-compatible client can read getdebug projects, findings,
+// and fix proposals over the authenticated bearer token stored at
+// ~/.getdebug/config.json by `getdebug login`.
+//
+// Transport: stdio. The host process spawns this binary and talks JSON-RPC
+// over the child's stdin/stdout. Logs go to stderr only — anything written
+// to stdout that isn't a valid MCP message corrupts the protocol.
+
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { zodToJsonSchema } from "zod-to-json-schema";
+
+import { AuthError, loadAuth } from "./auth.js";
+import { listProjects } from "./tools/list-projects.js";
+import { ListFindingsInput, listFindings } from "./tools/list-findings.js";
+import { GetFindingInput, getFinding } from "./tools/get-finding.js";
+
+const SERVER_NAME = "getdebug";
+const SERVER_VERSION = "0.1.0";
+
+const server = new Server(
+  { name: SERVER_NAME, version: SERVER_VERSION },
+  { capabilities: { tools: {} } },
+);
+
+const tools = [
+  {
+    name: "list_projects",
+    description:
+      "List the projects connected to the user's active getdebug org. Returns project ids, names, last-run status, and finding counts.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "list_findings",
+    description:
+      "List security findings for a given project. Supports severity + limit filters. Returns id, severity, category, file path + line, and whether a fix is available.",
+    inputSchema: zodToJsonSchema(ListFindingsInput),
+  },
+  {
+    name: "get_finding",
+    description:
+      "Fetch the full details of a single finding by id, including explanation, code snippet, CWE/OWASP refs, and the proposed-fix diff if one exists.",
+    inputSchema: zodToJsonSchema(GetFindingInput),
+  },
+];
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
+
+server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  try {
+    const auth = loadAuth();
+    const name = req.params.name;
+    const args = req.params.arguments ?? {};
+
+    if (name === "list_projects") {
+      const text = await listProjects(auth);
+      return { content: [{ type: "text", text }] };
+    }
+    if (name === "list_findings") {
+      const parsed = ListFindingsInput.parse(args);
+      const text = await listFindings(auth, parsed);
+      return { content: [{ type: "text", text }] };
+    }
+    if (name === "get_finding") {
+      const parsed = GetFindingInput.parse(args);
+      const text = await getFinding(auth, parsed);
+      return { content: [{ type: "text", text }] };
+    }
+    return {
+      content: [{ type: "text", text: `Unknown tool: ${name}` }],
+      isError: true,
+    };
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return {
+        content: [{ type: "text", text: err.message }],
+        isError: true,
+      };
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      content: [{ type: "text", text: `Error: ${message}` }],
+      isError: true,
+    };
+  }
+});
+
+const transport = new StdioServerTransport();
+await server.connect(transport);
+// Stderr-only log; stdout is reserved for protocol messages.
+process.stderr.write(`${SERVER_NAME} mcp server v${SERVER_VERSION} ready\n`);
