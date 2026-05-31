@@ -1,6 +1,6 @@
 {
   "name": "@getdebug/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Model Context Protocol server for getdebug. Lets Claude, Cursor, and any MCP-compatible AI client read your projects, findings, and fixes.",
   "license": "MIT",
   "type": "module",

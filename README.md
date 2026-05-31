@@ -2,13 +2,15 @@
 
 Model Context Protocol server for [getdebug](https://www.getdebug.dev). Lets Claude, Cursor, and any MCP-compatible AI client read your projects, findings, and proposed fixes through the same bearer token `getdebug login` already creates.
 
-## Tools (v0.1)
+## Tools (v0.2)
 
 - **`list_projects`** — projects in your active org, with last-run status + finding counts.
 - **`list_findings`** — findings for a project, filterable by severity, with id / file / line / CWE / OWASP.
 - **`get_finding`** — full details of one finding: explanation, snippet, CWE/OWASP refs, and the proposed-fix diff when one exists.
+- **`list_fixes`** — proposed/applied fixes (optionally scoped to a project or status), with finding link + PR URL.
+- **`start_scan`** — enqueue a fresh hosted analyze run on a project. Findings appear in ~1-2 min; re-call `list_findings` to fetch.
 
-More tools (`list_fixes`, `start_scan`, `apply_fix`) land in v0.2.
+`apply_fix` lands in a future release. Today: when `get_finding` shows a proposed-fix diff, applying it still happens via the PR review flow on the dashboard.
 
 ## Auth
 

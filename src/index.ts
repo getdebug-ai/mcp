@@ -20,9 +20,11 @@ import { AuthError, loadAuth } from "./auth.js";
 import { listProjects } from "./tools/list-projects.js";
 import { ListFindingsInput, listFindings } from "./tools/list-findings.js";
 import { GetFindingInput, getFinding } from "./tools/get-finding.js";
+import { ListFixesInput, listFixes } from "./tools/list-fixes.js";
+import { StartScanInput, startScan } from "./tools/start-scan.js";
 
 const SERVER_NAME = "getdebug";
-const SERVER_VERSION = "0.1.0";
+const SERVER_VERSION = "0.2.0";
 
 const server = new Server(
   { name: SERVER_NAME, version: SERVER_VERSION },
@@ -48,6 +50,18 @@ const tools = [
       "Fetch the full details of a single finding by id, including explanation, code snippet, CWE/OWASP refs, and the proposed-fix diff if one exists.",
     inputSchema: zodToJsonSchema(GetFindingInput),
   },
+  {
+    name: "list_fixes",
+    description:
+      "List proposed/applied fixes, optionally scoped to a project or filtered by status. Each fix links back to its finding and the open pull request URL (if one was created).",
+    inputSchema: zodToJsonSchema(ListFixesInput),
+  },
+  {
+    name: "start_scan",
+    description:
+      "Enqueue a fresh hosted analyze run on the given project. Returns the run id; new findings appear within ~1-2 minutes (re-call list_findings to fetch them).",
+    inputSchema: zodToJsonSchema(StartScanInput),
+  },
 ];
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
@@ -70,6 +84,16 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     if (name === "get_finding") {
       const parsed = GetFindingInput.parse(args);
       const text = await getFinding(auth, parsed);
+      return { content: [{ type: "text", text }] };
+    }
+    if (name === "list_fixes") {
+      const parsed = ListFixesInput.parse(args);
+      const text = await listFixes(auth, parsed);
+      return { content: [{ type: "text", text }] };
+    }
+    if (name === "start_scan") {
+      const parsed = StartScanInput.parse(args);
+      const text = await startScan(auth, parsed);
       return { content: [{ type: "text", text }] };
     }
     return {
