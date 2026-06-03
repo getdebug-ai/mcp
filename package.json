@@ -3,6 +3,22 @@
   "version": "0.2.0",
   "description": "Model Context Protocol server for getdebug. Lets Claude, Cursor, and any MCP-compatible AI client read your projects, findings, and fixes.",
   "license": "MIT",
+  "homepage": "https://github.com/getdebug-ai/mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/getdebug-ai/mcp.git"
+  },
+  "bugs": "https://github.com/getdebug-ai/mcp/issues",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "cursor",
+    "ai",
+    "security",
+    "sast",
+    "getdebug"
+  ],
   "type": "module",
   "bin": {
     "getdebug-mcp": "dist/index.js"
