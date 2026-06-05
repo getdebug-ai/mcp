@@ -22,9 +22,12 @@ import { ListFindingsInput, listFindings } from "./tools/list-findings.js";
 import { GetFindingInput, getFinding } from "./tools/get-finding.js";
 import { ListFixesInput, listFixes } from "./tools/list-fixes.js";
 import { StartScanInput, startScan } from "./tools/start-scan.js";
+import { GetTrialLimitsInput, getTrialLimits } from "./tools/get-trial-limits.js";
+import { ListSuppressionsInput, listSuppressions } from "./tools/list-suppressions.js";
+import { GetPostureInput, getPosture } from "./tools/get-posture.js";
 
 const SERVER_NAME = "getdebug";
-const SERVER_VERSION = "0.2.0";
+const SERVER_VERSION = "0.4.0";
 
 const server = new Server(
   { name: SERVER_NAME, version: SERVER_VERSION },
@@ -62,6 +65,24 @@ const tools = [
       "Enqueue a fresh hosted analyze run on the given project. Returns the run id; new findings appear within ~1-2 minutes (re-call list_findings to fetch them).",
     inputSchema: zodToJsonSchema(StartScanInput),
   },
+  {
+    name: "get_trial_limits",
+    description:
+      "Return the org's trial daily-cap usage (repos scanned today / cap, runs across all repos today, reset time). Use BEFORE start_scan to confirm a scan will be allowed — free/trial orgs are capped at 2 repos + 3 reruns per repo per UTC day. Returns 'enforcement: null' for paid plans + BYO-key orgs where caps don't apply.",
+    inputSchema: zodToJsonSchema(GetTrialLimitsInput),
+  },
+  {
+    name: "list_suppressions",
+    description:
+      "List the org's active suppressions — findings the team has marked as accepted / won't fix / false positive. Each row shows the scope (project or org-wide), the target (finding hash / pattern id / category), the reason supplied, and who suppressed it. Useful when triaging new findings against existing team policy.",
+    inputSchema: zodToJsonSchema(ListSuppressionsInput),
+  },
+  {
+    name: "get_posture",
+    description:
+      "Return the org's security posture snapshot: total open findings by severity, MTTR per severity, lifecycle stats (re-introductions, this-week-vs-last-week, open-over-30-days), and (when present) the suppression-loop signal showing findings the model now drops at write-time because the team marked them accepted before.",
+    inputSchema: zodToJsonSchema(GetPostureInput),
+  },
 ];
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
@@ -94,6 +115,21 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     if (name === "start_scan") {
       const parsed = StartScanInput.parse(args);
       const text = await startScan(auth, parsed);
+      return { content: [{ type: "text", text }] };
+    }
+    if (name === "get_trial_limits") {
+      const parsed = GetTrialLimitsInput.parse(args);
+      const text = await getTrialLimits(auth, parsed);
+      return { content: [{ type: "text", text }] };
+    }
+    if (name === "list_suppressions") {
+      const parsed = ListSuppressionsInput.parse(args);
+      const text = await listSuppressions(auth, parsed);
+      return { content: [{ type: "text", text }] };
+    }
+    if (name === "get_posture") {
+      const parsed = GetPostureInput.parse(args);
+      const text = await getPosture(auth, parsed);
       return { content: [{ type: "text", text }] };
     }
     return {
